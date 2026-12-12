@@ -17,6 +17,7 @@ variable "size" {
 variable "my_ip" {
   type        = string
   description = "Your public IP for SSH access, CIDR form"
+    sensitive   = true
 }
 
 variable "ssh_public_key" {
