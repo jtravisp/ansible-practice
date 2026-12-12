@@ -1,0 +1,68 @@
+name: reaper
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # hourly, off the top of the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-state
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
+  TF_VAR_my_ip: ${{ secrets.MY_IP }}
+  TF_VAR_ssh_public_key: ${{ vars.SSH_PUBLIC_KEY }}
+  TTL_HOURS: ${{ vars.TTL_HOURS || '2' }}
+
+defaults:
+  run:
+    working-directory: terraform
+    shell: bash
+
+jobs:
+  reap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check droplet age
+        id: age
+        env:
+          DO_TOKEN: ${{ secrets.DO_TOKEN }}
+        run: |
+          created=$(curl -sf -H "Authorization: Bearer $DO_TOKEN" \
+            "https://api.digitalocean.com/v2/droplets?tag_name=ansible-practice" \
+            | jq -r '[.droplets[].created_at] | min // empty')
+          if [ -z "$created" ]; then
+            echo "No tagged droplets."
+            echo "reap=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          age=$(( ($(date +%s) - $(date -d "$created" +%s)) / 3600 ))
+          echo "Oldest droplet created $created, ${age}h old, TTL ${TTL_HOURS}h"
+          [ "$age" -ge "$TTL_HOURS" ] && r=true || r=false
+          echo "reap=$r" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.age.outputs.reap == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: hashicorp/setup-terraform@v3
+        if: steps.age.outputs.reap == 'true'
+        with:
+          terraform_wrapper: false
+
+      - name: Destroy
+        if: steps.age.outputs.reap == 'true'
+        run: |
+          terraform init
+          terraform destroy -auto-approve
+          
