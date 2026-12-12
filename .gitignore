@@ -9,3 +9,4 @@ crash.log
 # Ansible
 *.retry
 .vault_pass*
+ansible/inventory.ini
