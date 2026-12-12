@@ -7,8 +7,8 @@ terraform {
 provider "aws" { region = "us-east-1" }
 
 locals {
-  repo   = "jtravisp/ansible-practice"
-  bucket = "jtravisp-tfstate-ansible-practice"
+  bucket     = "jtravisp-tfstate-ansible-practice"
+  sub_prefix = "repo:jtravisp@109884588/ansible-practice@1493990989"
 }
 
 resource "aws_s3_bucket" "state" { bucket = local.bucket }
@@ -46,7 +46,7 @@ data "aws_iam_policy_document" "trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo}:*"]
+      values   = ["${local.sub_prefix}:*"]
     }
   }
 }
