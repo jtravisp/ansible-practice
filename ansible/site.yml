@@ -1,0 +1,39 @@
+- name: Configure web servers
+  hosts: web
+  become: true
+  vars:
+    site_title: "Ansible practice"
+    managed_by: "Ansible (Travis)"
+
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Deploy nginx site config
+      ansible.builtin.template:
+        src: templates/nginx-default.j2
+        dest: /etc/nginx/sites-available/default
+        mode: "0644"
+      notify: Restart nginx
+
+    - name: Deploy index page
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: /var/www/html/index.html
+        mode: "0644"
+
+    - name: Ensure nginx is running and enabled
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart nginx
+      ansible.builtin.service:
+        name: nginx
+        state: restarted
