@@ -6,7 +6,7 @@ variable "do_token" {
 
 variable "region" {
   type    = string
-  default = "nyc3"
+  default = "nyc1"
 }
 
 variable "size" {
